@@ -1,23 +1,50 @@
 import random
 import pandas as pd
 
+# Słownik dostępnych ciężarów (wariantów wagowych) dla sprzętu
+DOSTEPNE_CIEZARY = [
+    "Bez ciężaru",
+    "2 kg",
+    "4 kg",
+    "8 kg",
+    "10 kg",
+    "12 kg",
+    "16 kg",
+    "20 kg",
+    "24 kg",
+    "32 kg",
+]
+
+
+def zbuduj_pelna_nazwe(nazwa: str, ciezar: str) -> str:
+    """Łączy nazwę bazową sprzętu z wybranym ciężarem w jednolitą nazwę pozycji."""
+    nazwa_czysta = nazwa.strip()
+    if not nazwa_czysta:
+        raise ValueError("Nazwa towaru nie może być pusta.")
+    if ciezar and ciezar != "Bez ciężaru":
+        return f"{nazwa_czysta} ({ciezar})"
+    return nazwa_czysta
+
 
 def generuj_towary(seed: int = 42) -> pd.DataFrame:
-    """Generuje początkowy stan magazynu sprzętu do ćwiczeń."""
+    """Generuje początkowy stan magazynu sprzętu do ćwiczeń z przypisanym ciężarem."""
     rng = random.Random(seed)
-    nazwy_towarow = [
-        "Gryf olimpijski 20 kg",
-        "Talerz żeliwny 10 kg",
-        "Talerz żeliwny 20 kg",
-        "Hantla regulowana 24 kg",
-        "Kettlebell 16 kg",
-        "Mata treningowa NBR",
-        "Guma oporowa Power Band",
-        "Skakanka stalowa łożyskowana",
+    poczatkowy_asortyment = [
+        ("Gryf olimpijski", "20 kg"),
+        ("Talerz żeliwny", "10 kg"),
+        ("Talerz żeliwny", "20 kg"),
+        ("Hantla regulowana", "24 kg"),
+        ("Kettlebell", "16 kg"),
+        ("Piłka lekarska", "8 kg"),
+        ("Mata treningowa NBR", "Bez ciężaru"),
+        ("Skakanka stalowa łożyskowana", "Bez ciężaru"),
     ]
     dane = [
-        {"nazwa": nazwa, "liczba": rng.randint(2, 25)}
-        for nazwa in nazwy_towarow
+        {
+            "nazwa": zbuduj_pelna_nazwe(nazwa, ciezar),
+            "liczba": rng.randint(2, 25),
+        }
+        for nazwa, ciezar in poczatkowy_asortyment
     ]
     df = pd.DataFrame(dane)
     df["nazwa"] = df["nazwa"].astype("string")
@@ -75,8 +102,27 @@ def wydanie(df: pd.DataFrame, nazwa: str, n: int) -> pd.DataFrame:
     return nowy_df
 
 
+def uzupelnij_braki(df: pd.DataFrame, ilosc_dostawy: int = 10) -> tuple[pd.DataFrame, int]:
+    """
+    Dodatkowa funkcja: automatyczna dostawa dla wszystkich pozycji ze stanem 0.
+    Zwraca zaktualizowany DataFrame oraz liczbę uzupełnionych pozycji.
+    """
+    if ilosc_dostawy < 1:
+        raise ValueError("Ilość w dostawie uzupełniającej musi wynosić co najmniej 1.")
+
+    nowy_df = df.copy()
+    maska_brakow = nowy_df["liczba"] == 0
+    liczba_brakow = int(maska_brakow.sum())
+
+    if liczba_brakow == 0:
+        raise ValueError("Brak towarów ze stanem 0 – magazyn nie wymaga pilnej dostawy.")
+
+    nowy_df.loc[maska_brakow, "liczba"] = int(ilosc_dostawy)
+    return nowy_df, liczba_brakow
+
+
 def podsumowanie_magazynu(df: pd.DataFrame) -> dict:
-    """Dodatkowa funkcja: zwraca podstawowe wskaźniki stanu magazynu (KPI)."""
+    """Zwraca podstawowe wskaźniki stanu magazynu (KPI)."""
     return {
         "liczba_pozycji": int(len(df)),
         "laczna_liczba_sztuk": int(df["liczba"].sum()),
